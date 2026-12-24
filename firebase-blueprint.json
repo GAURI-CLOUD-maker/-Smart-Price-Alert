@@ -1,0 +1,421 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Publicly non-sensitive profile metadata for a Smart Price Alert account.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^https?://"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserPrivateSettings": {
+      "title": "UserPrivateSettings",
+      "description": "Private PII and notification channel settings isolated from general user profiles.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "maxLength": 24,
+          "pattern": "^\\+?[0-9\\s\\-]{0,20}$"
+        },
+        "emailAlertsEnabled": {
+          "type": "boolean"
+        },
+        "whatsappAlertsEnabled": {
+          "type": "boolean"
+        },
+        "webAlertsEnabled": {
+          "type": "boolean"
+        },
+        "checkIntervalMinutes": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "email",
+        "emailAlertsEnabled",
+        "whatsappAlertsEnabled",
+        "webAlertsEnabled",
+        "checkIntervalMinutes",
+        "updatedAt"
+      ]
+    },
+    "TrackedProduct": {
+      "title": "TrackedProduct",
+      "description": "A shopping product monitored for price decreases across supported platforms.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "url": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1000,
+          "pattern": "^https?://"
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["amazon", "flipkart", "meesho", "myntra", "other"]
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "currentPrice": {
+          "type": "number"
+        },
+        "previousPrice": {
+          "type": "number"
+        },
+        "targetPrice": {
+          "type": "number"
+        },
+        "lowestPrice": {
+          "type": "number"
+        },
+        "highestPrice": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["INR", "USD"]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "price_drop",
+            "price_increase",
+            "target_reached",
+            "manual_only",
+            "paused"
+          ]
+        },
+        "extractionMode": {
+          "type": "string",
+          "enum": ["auto", "manual"]
+        },
+        "checkIntervalMinutes": {
+          "type": "number"
+        },
+        "lastDropNotifiedPrice": {
+          "type": "number"
+        },
+        "lastExtractionNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "lastCheckedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "url",
+        "platform",
+        "currentPrice",
+        "previousPrice",
+        "targetPrice",
+        "lowestPrice",
+        "highestPrice",
+        "currency",
+        "status",
+        "extractionMode",
+        "checkIntervalMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PriceHistoryEntry": {
+      "title": "PriceHistoryEntry",
+      "description": "Immutable chronological record of a verified or manually entered price check.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "price": {
+          "type": "number"
+        },
+        "previousPrice": {
+          "type": "number"
+        },
+        "changeAmount": {
+          "type": "number"
+        },
+        "changePercent": {
+          "type": "number"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["initial", "auto", "manual"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "productId",
+        "price",
+        "previousPrice",
+        "changeAmount",
+        "changePercent",
+        "source",
+        "recordedAt"
+      ]
+    },
+    "PriceNotification": {
+      "title": "PriceNotification",
+      "description": "Deduplicated alert generated when a tracked product decreases in price.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "productUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1000,
+          "pattern": "^https?://"
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["amazon", "flipkart", "meesho", "myntra", "other"]
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "previousPrice": {
+          "type": "number"
+        },
+        "currentPrice": {
+          "type": "number"
+        },
+        "targetPrice": {
+          "type": "number"
+        },
+        "dropAmount": {
+          "type": "number"
+        },
+        "discountPercent": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "dedupeKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "channels": {
+          "type": "array"
+        },
+        "emailStatus": {
+          "type": "string",
+          "enum": ["sent", "not_configured", "disabled", "failed", "skipped"]
+        },
+        "whatsappStatus": {
+          "type": "string",
+          "enum": ["sent", "not_configured", "disabled", "failed", "skipped"]
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "productId",
+        "productName",
+        "productUrl",
+        "platform",
+        "previousPrice",
+        "currentPrice",
+        "dropAmount",
+        "discountPercent",
+        "title",
+        "message",
+        "dedupeKey",
+        "channels",
+        "emailStatus",
+        "whatsappStatus",
+        "read",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Private support inquiry submitted through the Contact Us page.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "email", "subject", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user's non-PII profile document."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateSettings" },
+      "description": "Isolated private notification settings containing email and WhatsApp number."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/TrackedProduct" },
+      "description": "User-owned tracked products monitored for price drops."
+    },
+    "/products/{productId}/priceHistory/{entryId}": {
+      "schema": { "$ref": "#/entities/PriceHistoryEntry" },
+      "description": "Append-only chronological price history snapshots for a tracked product."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/PriceNotification" },
+      "description": "Deduplicated website, email, and WhatsApp price drop alerts."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Private support messages submitted by signed-in users."
+    }
+  }
+}

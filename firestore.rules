@@ -1,0 +1,362 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Reusable Hardened Helpers ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDedupeKey(val) {
+      return val is string && val.size() >= 1 && val.size() <= 128 && val.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUrl(val) {
+      return val is string && val.size() >= 10 && val.size() <= 1000 && val.matches('^https?://.*');
+    }
+
+    function isValidOptionalUrl(data, field) {
+      return !(field in data) || (data[field] is string && data[field].size() <= 1000 && (data[field] == '' || data[field].matches('^https?://.*') || data[field].matches('^/src/assets/images/.*')));
+    }
+
+    function isValidPrice(val) {
+      return val is number && val >= 0 && val <= 10000000;
+    }
+
+    function isValidPlatform(val) {
+      return val in ['amazon', 'flipkart', 'meesho', 'myntra', 'other'];
+    }
+
+    function isValidProductStatus(val) {
+      return val in ['active', 'price_drop', 'price_increase', 'target_reached', 'manual_only', 'paused'];
+    }
+
+    function isValidChannelStatus(val) {
+      return val in ['sent', 'not_configured', 'disabled', 'failed', 'skipped'];
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidUserProfile(data, userId) {
+      return data.uid is string
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.displayName is string
+        && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500 && (data.photoUrl == '' || data.photoUrl.matches('^https?://.*'))))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateSettings(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 24 && data.whatsappNumber.matches('^\\+?[0-9\\s\\-]{0,20}$')))
+        && data.emailAlertsEnabled is bool
+        && data.whatsappAlertsEnabled is bool
+        && data.webAlertsEnabled is bool
+        && data.checkIntervalMinutes is number
+        && data.checkIntervalMinutes >= 5 && data.checkIntervalMinutes <= 1440
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrackedProduct(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 200
+        && isValidUrl(data.url)
+        && isValidPlatform(data.platform)
+        && isValidOptionalUrl(data, 'imageUrl')
+        && (!('category' in data) || (data.category is string && data.category.size() <= 80))
+        && isValidPrice(data.currentPrice)
+        && isValidPrice(data.previousPrice)
+        && isValidPrice(data.targetPrice)
+        && isValidPrice(data.lowestPrice)
+        && isValidPrice(data.highestPrice)
+        && data.currency in ['INR', 'USD']
+        && isValidProductStatus(data.status)
+        && data.extractionMode in ['auto', 'manual']
+        && data.checkIntervalMinutes is number
+        && data.checkIntervalMinutes >= 5 && data.checkIntervalMinutes <= 1440
+        && (!('lastDropNotifiedPrice' in data) || isValidPrice(data.lastDropNotifiedPrice))
+        && (!('lastExtractionNote' in data) || (data.lastExtractionNote is string && data.lastExtractionNote.size() <= 300))
+        && (!('lastCheckedAt' in data) || data.lastCheckedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPriceHistoryEntry(data, productId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.productId is string
+        && data.productId == productId
+        && isValidId(data.productId)
+        && isValidPrice(data.price)
+        && isValidPrice(data.previousPrice)
+        && data.changeAmount is number && data.changeAmount >= -10000000 && data.changeAmount <= 10000000
+        && data.changePercent is number && data.changePercent >= -100 && data.changePercent <= 10000
+        && data.source in ['initial', 'auto', 'manual']
+        && (!('note' in data) || (data.note is string && data.note.size() <= 240))
+        && data.recordedAt is timestamp;
+    }
+
+    function isValidPriceNotification(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.productId is string && isValidId(data.productId)
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 200
+        && isValidUrl(data.productUrl)
+        && isValidPlatform(data.platform)
+        && isValidOptionalUrl(data, 'imageUrl')
+        && isValidPrice(data.previousPrice)
+        && isValidPrice(data.currentPrice)
+        && (!('targetPrice' in data) || isValidPrice(data.targetPrice))
+        && data.dropAmount is number && data.dropAmount >= 0 && data.dropAmount <= 10000000
+        && data.discountPercent is number && data.discountPercent >= 0 && data.discountPercent <= 100
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 800
+        && isValidDedupeKey(data.dedupeKey)
+        && data.channels is list
+        && data.channels.size() >= 1 && data.channels.size() <= 3
+        && data.channels.hasOnly(['web', 'email', 'whatsapp'])
+        && data.channels[0] is string
+        && isValidChannelStatus(data.emailStatus)
+        && isValidChannelStatus(data.whatsappStatus)
+        && data.read is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 140
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 2000
+        && data.createdAt is timestamp;
+    }
+
+    // ---------- Collection Rules ----------
+
+    // Root user profile (non-PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && incoming().keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'photoUrl', 'createdAt', 'updatedAt'])
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+
+      // Split private collection for PII & notification channel settings
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+        allow list: if false;
+        allow create: if isVerified()
+          && isValidId(userId)
+          && docId == 'settings'
+          && isOwner(userId)
+          && incoming().keys().hasAll(['ownerId', 'email', 'emailAlertsEnabled', 'whatsappAlertsEnabled', 'webAlertsEnabled', 'checkIntervalMinutes', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'email', 'whatsappNumber', 'emailAlertsEnabled', 'whatsappAlertsEnabled', 'webAlertsEnabled', 'checkIntervalMinutes', 'updatedAt'])
+          && isValidUserPrivateSettings(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified()
+          && isValidId(userId)
+          && docId == 'settings'
+          && isOwner(userId)
+          && isValidUserPrivateSettings(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'email',
+            'whatsappNumber',
+            'emailAlertsEnabled',
+            'whatsappAlertsEnabled',
+            'webAlertsEnabled',
+            'checkIntervalMinutes',
+            'updatedAt'
+          ]);
+        allow delete: if isVerified() && isValidId(userId) && docId == 'settings' && isOwner(userId);
+      }
+    }
+
+    // Tracked products
+    match /products/{productId} {
+      allow get: if isValidId(productId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(productId)
+        && incoming().keys().hasAll([
+          'ownerId', 'name', 'url', 'platform', 'currentPrice', 'previousPrice',
+          'targetPrice', 'lowestPrice', 'highestPrice', 'currency', 'status',
+          'extractionMode', 'checkIntervalMinutes', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'name', 'url', 'platform', 'imageUrl', 'category',
+          'currentPrice', 'previousPrice', 'targetPrice', 'lowestPrice',
+          'highestPrice', 'currency', 'status', 'extractionMode',
+          'checkIntervalMinutes', 'lastDropNotifiedPrice', 'lastExtractionNote',
+          'lastCheckedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidTrackedProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(productId)
+        && isValidTrackedProduct(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().url == existing().url
+        && incoming().platform == existing().platform
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Price Check / Manual Price Update
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'currentPrice', 'previousPrice', 'lowestPrice', 'highestPrice',
+            'status', 'extractionMode', 'lastDropNotifiedPrice',
+            'lastExtractionNote', 'lastCheckedAt', 'name', 'imageUrl', 'updatedAt'
+          ]) ||
+          // Action 2: Edit Tracking Target & Preferences
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'targetPrice', 'category', 'checkIntervalMinutes',
+            'status', 'extractionMode', 'imageUrl', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerified() && isValidId(productId) && existing().ownerId == request.auth.uid;
+
+      // Append-only price history subcollection (Master Gate checks parent product ownership)
+      match /priceHistory/{entryId} {
+        allow get: if isValidId(productId)
+          && isValidId(entryId)
+          && isSignedIn()
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/products/$(productId)).data.ownerId == request.auth.uid;
+        allow list: if isSignedIn()
+          && resource.data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/products/$(productId)).data.ownerId == request.auth.uid;
+        allow create: if isVerified()
+          && isValidId(productId)
+          && isValidId(entryId)
+          && incoming().keys().hasAll([
+            'ownerId', 'productId', 'price', 'previousPrice',
+            'changeAmount', 'changePercent', 'source', 'recordedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'productId', 'price', 'previousPrice',
+            'changeAmount', 'changePercent', 'source', 'note', 'recordedAt'
+          ])
+          && isValidPriceHistoryEntry(incoming(), productId)
+          && incoming().recordedAt == request.time
+          && exists(/databases/$(database)/documents/products/$(productId))
+          && get(/databases/$(database)/documents/products/$(productId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerified()
+          && isValidId(productId)
+          && isValidId(entryId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+
+    // Deduplicated notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(notificationId)
+        && incoming().keys().hasAll([
+          'ownerId', 'productId', 'productName', 'productUrl', 'platform',
+          'previousPrice', 'currentPrice', 'dropAmount', 'discountPercent',
+          'title', 'message', 'dedupeKey', 'channels', 'emailStatus',
+          'whatsappStatus', 'read', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'productId', 'productName', 'productUrl', 'platform',
+          'imageUrl', 'previousPrice', 'currentPrice', 'targetPrice',
+          'dropAmount', 'discountPercent', 'title', 'message', 'dedupeKey',
+          'channels', 'emailStatus', 'whatsappStatus', 'read',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidPriceNotification(incoming())
+        && notificationId == incoming().dedupeKey
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/products/$(incoming().productId))
+        && get(/databases/$(database)/documents/products/$(incoming().productId)).data.ownerId == request.auth.uid;
+      allow update: if isVerified()
+        && isValidId(notificationId)
+        && isValidPriceNotification(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().productId == existing().productId
+        && incoming().dedupeKey == existing().dedupeKey
+        && incoming().dropAmount == existing().dropAmount
+        && incoming().discountPercent == existing().discountPercent
+        && incoming().previousPrice == existing().previousPrice
+        && incoming().currentPrice == existing().currentPrice
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Mark read/unread
+          incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt'])
+        );
+      allow delete: if isVerified() && isValidId(notificationId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Private Contact Us inquiries
+    match /contactMessages/{messageId} {
+      allow get, list, update, delete: if false;
+      allow create: if isVerified()
+        && isValidId(messageId)
+        && incoming().keys().hasAll(['ownerId', 'name', 'email', 'subject', 'message', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'name', 'email', 'subject', 'message', 'createdAt'])
+        && isValidContactMessage(incoming())
+        && incoming().createdAt == request.time;
+    }
+  }
+}

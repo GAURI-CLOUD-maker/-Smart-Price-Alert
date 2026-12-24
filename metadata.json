@@ -1,0 +1,6 @@
+{
+  "name": "SMART PRICE ALERT – Your Shopping Price Tracker",
+  "description": "Track product prices across Meesho, Amazon, Flipkart, Myntra, and more. Monitor price history, set target prices, and receive instant price drop notifications via web, email, and WhatsApp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
